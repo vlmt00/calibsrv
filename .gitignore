@@ -1,0 +1,23 @@
+# Compiled binaries
+calibsrv
+a.out
+
+# Object files
+*.o
+
+# Debug files
+*.dSYM/
+
+# IDE files
+.vscode/
+.idea/
+
+# macOS files
+.DS_Store
+
+# Build artifacts
+build/
+dist/
+
+# Log files
+*.log
