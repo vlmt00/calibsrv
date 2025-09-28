@@ -1,5 +1,5 @@
 CXX = g++
-CXXFLAGS = -std=c++11 -Wall -Wextra -O2 -DNO_SSL
+CXXFLAGS = -std=c++17 -Wall -Wextra -O2 -DNO_SSL
 CFLAGS = -DNO_SSL
 LDFLAGS = -lpthread -ldl
 

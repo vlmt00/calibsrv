@@ -1,122 +1,389 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Real-time Sine Wave Display</title>
+    <meta charset="UTF-8">
+    <title>Advanced Real-time Sine Wave Display</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        body { font-family: Arial, sans-serif; margin: 20px; }
-        .controls { margin: 20px 0; }
-        .control-group { margin: 10px 0; }
-        label { display: inline-block; width: 100px; }
-        input[type="number"] { width: 100px; margin-left: 10px; }
-        #chartContainer { width: 800px; height: 400px; margin: 20px 0; }
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #f0f0f0;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        .grid-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background-image:
+                linear-gradient(to right, #e0e0e0 1px, transparent 1px),
+                linear-gradient(to bottom, #e0e0e0 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .widget {
+            transition: box-shadow 0.2s ease;
+        }
+
+        .widget:hover {
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15) !important;
+        }
+
+        .widget.dragging {
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2) !important;
+            z-index: 1000 !important;
+        }
+
+        .main-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            margin: 0;
+            padding: 10px 20px;
+            border-bottom: 2px solid #5a67d8;
+            z-index: 10000;
+            font-size: 18px;
+            font-weight: 600;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .header-btn {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .header-btn:hover {
+            background: rgba(255,255,255,0.3);
+            border-color: rgba(255,255,255,0.5);
+        }
+
+        .grid-container {
+            padding-top: 80px;
+        }
+
+        /* Drag and drop visual feedback */
+        .drag-active {
+            background: rgba(0, 123, 255, 0.05) !important;
+        }
+
+        .drop-target {
+            background: rgba(40, 167, 69, 0.1) !important;
+            border-color: #28a745 !important;
+        }
+
+        /* Widget animations */
+        @keyframes widget-appear {
+            from {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .widget-appear {
+            animation: widget-appear 0.3s ease-out;
+        }
+
+        /* Responsive design */
+        @media (max-width: 1200px) {
+            .main-header {
+                font-size: 14px;
+                padding: 8px 15px;
+            }
+
+            .header-btn {
+                padding: 4px 8px;
+                font-size: 11px;
+            }
+        }
     </style>
 </head>
 <body>
-    <h1>Real-time Sine Wave Display</h1>
-
-    <div class="controls">
-        <div class="control-group">
-            <label>Amplitude:</label>
-            <input type="number" id="amplitude" value="1.0" step="0.1" min="0.1" max="10">
+    <div class="main-header">
+        <div>
+            Advanced Real-time Sine Wave Display - Modular Widget System
         </div>
-        <div class="control-group">
-            <label>Offset:</label>
-            <input type="number" id="offset" value="0.0" step="0.1" min="-5" max="5">
-        </div>
-        <div class="control-group">
-            <button onclick="updateParameters()">Update Parameters</button>
+        <div class="header-controls">
+            <button class="header-btn" onclick="toggleToolbox()">ToolBox</button>
+            <button class="header-btn" onclick="resetLayout()">Reset Layout</button>
+            <button class="header-btn" onclick="exportConfig()">Export Config</button>
+            <button class="header-btn" onclick="toggleGrid()">Toggle Grid</button>
         </div>
     </div>
 
-    <div id="chartContainer">
-        <canvas id="sineChart"></canvas>
+    <div class="grid-container" id="gridContainer">
+        <!-- Widgets will be dynamically created here -->
     </div>
+
+    <!-- Import widget system modules -->
+    <script src="js/widget-system.js"></script>
+    <script src="js/chart-widget.js"></script>
+    <script src="js/parameter-widget.js"></script>
+    <script src="js/single-parameter-widget.js"></script>
+    <script src="js/variable-list-widget.js"></script>
+    <script src="js/number-display-widget.js"></script>
+    <script src="js/toolbox-widget.js"></script>
 
     <script>
-        const ctx = document.getElementById('sineChart').getContext('2d');
-        const chart = new Chart(ctx, {
-            type: 'line',
-            data: {
-                datasets: [{
-                    label: 'Sine Wave',
-                    data: [],
-                    borderColor: 'rgb(75, 192, 192)',
-                    backgroundColor: 'rgba(75, 192, 192, 0.2)',
-                    tension: 0.1
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    x: {
-                        type: 'linear',
-                        position: 'bottom',
-                        title: { display: true, text: 'Time (seconds)' },
-                        min: 0,
-                        max: 10
-                    },
-                    y: {
-                        title: { display: true, text: 'Amplitude' },
-                        beginAtZero: false
+        // ===== MAIN APPLICATION =====
+
+        // Global variables
+        let widgetSystem;
+        let chartWidget;
+        let parameterWidgets = new Map();
+        let singleParameterWidgets = new Map();
+        let variableListWidget;
+        let toolboxWidget;
+        let gridVisible = true;
+
+        // Initialize the application
+        function initializeApp() {
+            // Create widget system
+            widgetSystem = new WidgetSystem();
+
+            // Create main chart widget
+            chartWidget = new ChartWidget(widgetSystem, { x: 40, y: 100 });
+
+            // Create parameter widgets for each wave (hidden by default)
+            // createParameterWidget('wave1', { x: 700, y: 40 });
+            // createParameterWidget('wave2', { x: 700, y: 320 });
+
+            // Create individual parameter widgets
+            createSingleParameterWidgets();
+
+            // Create variable list widget
+            variableListWidget = new VariableListWidget(widgetSystem);
+
+            // Create toolbox widget
+            toolboxWidget = new ToolBoxWidget(widgetSystem, { x: 40, y: 300 });
+
+            console.log('🎉 Advanced Widget System Initialized');
+        }
+
+        // Create a new parameter widget
+        function createParameterWidget(waveId, position = {}) {
+            const widget = new ParameterWidget(widgetSystem, waveId, position);
+            parameterWidgets.set(waveId, widget);
+
+            // Add appear animation
+            widget.widget.element.classList.add('widget-appear');
+            setTimeout(() => {
+                widget.widget.element.classList.remove('widget-appear');
+            }, 300);
+
+            return widget;
+        }
+
+        // Create individual parameter widgets for fine control
+        function createSingleParameterWidgets() {
+            const parameters = ['amplitude', 'offset', 'frequency', 'phase'];
+
+            // Create widgets for wave2 parameters only
+            parameters.forEach((paramName, paramIndex) => {
+                const widget = new SingleParameterWidget(widgetSystem, 'wave2', paramName, {
+                    x: 400 + (paramIndex * 300),
+                    y: 120
+                });
+
+                const widgetKey = `wave2_${paramName}`;
+                singleParameterWidgets.set(widgetKey, widget);
+
+                // Add appear animation
+                widget.widget.element.classList.add('widget-appear');
+                setTimeout(() => {
+                    widget.widget.element.classList.remove('widget-appear');
+                }, 300 + (paramIndex * 50));
+            });
+
+            console.log('Created individual parameter widgets:', singleParameterWidgets.size);
+        }
+
+        // Header button functions
+        function toggleToolbox() {
+            if (toolboxWidget && toolboxWidget.widget) {
+                const isVisible = toolboxWidget.widget.element.style.display !== 'none';
+                toolboxWidget.widget.element.style.display = isVisible ? 'none' : 'block';
+                console.log(isVisible ? 'ToolBox hidden' : 'ToolBox shown');
+            }
+        }
+
+        function resetLayout() {
+            if (confirm('Reset all widgets to default positions?')) {
+                // Reset chart widget
+                if (chartWidget) {
+                    chartWidget.widget.setPosition(40, 100);
+                    chartWidget.widget.setSize(600, 400);
+                }
+
+                // Reset parameter widgets
+                let index = 0;
+                for (const [waveId, widget] of parameterWidgets) {
+                    widget.widget.setPosition(700, 40 + (index * 280));
+                    widget.widget.setSize(320, 260);
+                    index++;
+                }
+
+                // Reset single parameter widgets
+                const parameters = ['amplitude', 'offset', 'frequency', 'phase'];
+
+                // Reset wave2 widgets
+                parameters.forEach((paramName, paramIndex) => {
+                    const widgetKey = `wave2_${paramName}`;
+                    const widget = singleParameterWidgets.get(widgetKey);
+                    if (widget) {
+                        widget.widget.setPosition(400 + (paramIndex * 300), 120);
+                        widget.widget.setSize(280, 140);
                     }
-                },
-                animation: false,
-                plugins: {
-                    legend: { display: true }
+                });
+
+                // Reset variable list widget
+                if (variableListWidget) {
+                    variableListWidget.widget.setPosition(40, 480);
+                    variableListWidget.widget.setSize(320, 280);
+                }
+
+                // Reset toolbox widget
+                if (toolboxWidget) {
+                    toolboxWidget.widget.setPosition(40, 320);
+                    toolboxWidget.widget.setSize(320, 160);
+                }
+
+                console.log('🔄 Layout reset to defaults');
+            }
+        }
+
+        function exportConfig() {
+            const config = {
+                widgets: {},
+                timestamp: new Date().toISOString()
+            };
+
+            // Export chart widget config
+            if (chartWidget) {
+                const rect = chartWidget.widget.element.getBoundingClientRect();
+                const container = document.querySelector('.grid-container').getBoundingClientRect();
+                config.widgets.chart = {
+                    x: rect.left - container.left,
+                    y: rect.top - container.top,
+                    width: rect.width,
+                    height: rect.height
+                };
+            }
+
+            // Export parameter widgets
+            config.widgets.parameters = {};
+            for (const [waveId, widget] of parameterWidgets) {
+                const rect = widget.widget.element.getBoundingClientRect();
+                const container = document.querySelector('.grid-container').getBoundingClientRect();
+                config.widgets.parameters[waveId] = {
+                    x: rect.left - container.left,
+                    y: rect.top - container.top,
+                    width: rect.width,
+                    height: rect.height,
+                    parameters: widget.getParameters()
+                };
+            }
+
+            // Export binding widget config
+            if (bindingWidget) {
+                const rect = bindingWidget.widget.element.getBoundingClientRect();
+                const container = document.querySelector('.grid-container').getBoundingClientRect();
+                config.widgets.bindings = {
+                    x: rect.left - container.left,
+                    y: rect.top - container.top,
+                    width: rect.width,
+                    height: rect.height,
+                    bindings: Array.from(bindingWidget.getBindings().entries())
+                };
+            }
+
+            // Download as JSON file
+            const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `widget-config-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+
+            console.log('💾 Configuration exported', config);
+        }
+
+        function toggleGrid() {
+            const container = document.querySelector('.grid-container');
+            gridVisible = !gridVisible;
+
+            if (gridVisible) {
+                container.style.backgroundImage = `
+                    linear-gradient(to right, #e0e0e0 1px, transparent 1px),
+                    linear-gradient(to bottom, #e0e0e0 1px, transparent 1px)
+                `;
+                console.log('📊 Grid enabled');
+            } else {
+                container.style.backgroundImage = 'none';
+                console.log('📊 Grid disabled');
+            }
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                switch (e.key.toLowerCase()) {
+                    case 's':
+                        e.preventDefault();
+                        exportConfig();
+                        break;
+                    case 'r':
+                        e.preventDefault();
+                        resetLayout();
+                        break;
+                    case 'n':
+                        e.preventDefault();
+                        addParameterWidget();
+                        break;
+                    case 'g':
+                        e.preventDefault();
+                        toggleGrid();
+                        break;
                 }
             }
         });
 
-        function updateParameters() {
-            const amplitude = document.getElementById('amplitude').value;
-            const offset = document.getElementById('offset').value;
+        // Initialize app when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(initializeApp, 100);
+        });
 
-            fetch('/api/parameters', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ amplitude: parseFloat(amplitude), offset: parseFloat(offset) })
-            });
-        }
+        // Error handling
+        window.addEventListener('error', (e) => {
+            console.error('Application error:', e.error);
+        });
 
-        function updateChart() {
-            fetch('/api/sinewave')
-                .then(response => response.json())
-                .then(data => {
-                    console.log('Received data:', data);
-                    if (data.points && data.points.length > 0) {
-                        // Get the latest time point
-                        const latestTime = data.points[data.points.length - 1].time;
-
-                        // Filter data to show only the last 10 seconds
-                        const timeWindowStart = latestTime - 10;
-                        const filteredPoints = data.points.filter(point => point.time >= timeWindowStart);
-
-                        // Map data points with relative time (0-10 seconds)
-                        const chartData = filteredPoints.map(point => ({
-                            x: point.time - timeWindowStart,
-                            y: point.value
-                        }));
-
-                        chart.data.datasets[0].data = chartData;
-                        console.log('Chart data points:', chartData.length, 'Latest time:', latestTime);
-                        console.log('Sample data:', chartData.slice(0, 3));
-                    } else {
-                        console.log('No data points received');
-                    }
-                    chart.update('none');
-                })
-                .catch(error => {
-                    console.error('Error fetching data:', error);
-                });
-        }
-
-        // Update chart every 500ms
-        setInterval(updateChart, 500);
-
-        // Initial chart update
-        updateChart();
+        console.log('🚀 Advanced Sine Wave Display System Loading...');
     </script>
 </body>
 </html>
